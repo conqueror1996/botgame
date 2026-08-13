@@ -1,0 +1,1838 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>REBOTICS - Control Dashboard</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@400;500;600;700&family=Fira+Code:wght@400;500&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-color: #0a0e17;
+            --panel-bg: rgba(20, 25, 40, 0.45);
+            --panel-border: rgba(255, 255, 255, 0.08);
+            --text-primary: #ffffff;
+            --text-secondary: #8e9bb2;
+            --accent-cyan: #00f2fe;
+            --accent-violet: #4facfe;
+            --accent-green: #39d353;
+            --accent-red: #ff453a;
+            --shadow-color: rgba(0, 242, 254, 0.15);
+            --font-main: 'Inter', sans-serif;
+            --font-display: 'Outfit', sans-serif;
+            --font-mono: 'JetBrains Mono', monospace;
+            --font-code: 'Fira Code', monospace;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+        }
+
+        body {
+            font-family: var(--font-main);
+            background-color: var(--bg-color);
+            color: var(--text-primary);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow-x: hidden;
+            padding: 24px;
+            position: relative;
+        }
+
+        /* Ambient Glow Spots */
+        .ambient-glow {
+            position: fixed;
+            border-radius: 50%;
+            filter: blur(120px);
+            opacity: 0.4;
+            pointer-events: none;
+            z-index: -1;
+        }
+        .glow-1 {
+            top: -10%; left: -10%;
+            width: 500px; height: 500px;
+            background: radial-gradient(circle, var(--accent-cyan) 0%, transparent 70%);
+        }
+        .glow-2 {
+            top: 20%; right: -5%;
+            width: 400px; height: 400px;
+            background: radial-gradient(circle, #8a2be2 0%, transparent 70%);
+        }
+        .glow-3 {
+            bottom: -10%; left: 30%;
+            width: 600px; height: 600px;
+            background: radial-gradient(circle, var(--accent-violet) 0%, transparent 70%);
+        }
+
+        /* Glassmorphism utility */
+        .glass-panel {
+            background: var(--panel-bg);
+            backdrop-filter: blur(24px);
+            -webkit-backdrop-filter: blur(24px);
+            border: 1px solid var(--panel-border);
+            border-radius: 16px;
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.3);
+            transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+        }
+
+        /* Animations */
+        @keyframes shimmer {
+            0% { background-position: -200% center; }
+            100% { background-position: 200% center; }
+        }
+        @keyframes pulse {
+            0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(57, 211, 83, 0.7); }
+            70% { transform: scale(1); box-shadow: 0 0 0 10px rgba(57, 211, 83, 0); }
+            100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(57, 211, 83, 0); }
+        }
+        @keyframes fadeInUp {
+            from { opacity: 0; transform: translateY(15px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Header */
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            width: 100%;
+            max-width: 1200px;
+            margin: 0 auto 24px auto;
+            padding: 16px 32px;
+            border-radius: 20px;
+        }
+
+        .header-left {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+        }
+
+        .logo-container {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .logo-icon {
+            font-size: 28px;
+            background: linear-gradient(135deg, var(--accent-cyan), var(--accent-violet));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            font-family: var(--font-display);
+            font-weight: 700;
+        }
+
+        .logo-text {
+            font-family: var(--font-display);
+            font-size: 22px;
+            font-weight: 700;
+            letter-spacing: 1px;
+            background: linear-gradient(90deg, #ffffff 0%, var(--accent-cyan) 50%, #ffffff 100%);
+            background-size: 200% auto;
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            animation: shimmer 4s linear infinite;
+        }
+
+        .live-clock {
+            font-family: var(--font-mono);
+            font-size: 14px;
+            color: var(--text-secondary);
+            background: rgba(255,255,255,0.05);
+            padding: 6px 12px;
+            border-radius: 8px;
+            border: 1px solid var(--panel-border);
+        }
+
+        .status-badge {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            background: rgba(255, 255, 255, 0.05);
+            padding: 8px 16px;
+            border-radius: 20px;
+            border: 1px solid var(--panel-border);
+            font-size: 14px;
+            font-weight: 500;
+        }
+
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background-color: var(--accent-red);
+            box-shadow: 0 0 8px var(--accent-red);
+        }
+
+        .status-dot.active {
+            background-color: var(--accent-green);
+            box-shadow: 0 0 12px var(--accent-green);
+            animation: pulse 2s infinite;
+        }
+
+        /* Layout */
+        .dashboard-container {
+            width: 100%;
+            max-width: 1200px;
+            margin: 0 auto;
+            display: flex;
+            flex-direction: column;
+            gap: 24px;
+            flex-grow: 1;
+        }
+
+        /* Top Metrics Grid */
+        .metrics-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 20px;
+        }
+
+        .metric-card {
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .metric-card::before {
+            content: '';
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 3px;
+            background: linear-gradient(90deg, var(--accent-cyan), var(--accent-violet));
+            opacity: 0.7;
+        }
+
+        .metric-header {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            color: var(--text-secondary);
+            font-size: 13px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .metric-icon {
+            font-size: 16px;
+        }
+
+        .metric-value {
+            font-family: var(--font-display);
+            font-size: 32px;
+            font-weight: 700;
+            color: var(--text-primary);
+        }
+        
+        .metric-value.cyan {
+            background: linear-gradient(135deg, #ffffff, var(--accent-cyan));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        
+        .metric-value.green {
+            color: var(--accent-green);
+        }
+
+        /* Middle Section: Setup & Terminal */
+        .middle-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 24px;
+        }
+
+        .card-header {
+            margin-bottom: 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .card-title {
+            font-family: var(--font-display);
+            font-size: 18px;
+            font-weight: 600;
+            letter-spacing: 0.5px;
+            color: var(--text-primary);
+        }
+
+        /* Setup Panel */
+        .setup-card {
+            padding: 24px;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .input-group {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        label {
+            font-size: 12px;
+            font-weight: 600;
+            color: var(--text-secondary);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .input-control {
+            width: 100%;
+            background: rgba(0, 0, 0, 0.4);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 10px;
+            padding: 12px 14px;
+            color: var(--text-primary);
+            font-family: var(--font-main);
+            font-size: 14px;
+            outline: none;
+            transition: all 0.3s ease;
+        }
+
+        .input-control:focus {
+            border-color: var(--accent-cyan);
+            box-shadow: 0 0 15px rgba(0, 242, 254, 0.15);
+            background: rgba(0, 0, 0, 0.6);
+        }
+
+        select.input-control {
+            cursor: pointer;
+            appearance: none;
+            background-image: url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3e%3cpolyline points='6 9 12 15 18 9'%3e%3c/polyline%3e%3c/svg%3e");
+            background-repeat: no-repeat;
+            background-position: right 14px center;
+            background-size: 16px;
+        }
+        select.input-control option {
+            background-color: var(--bg-color);
+            color: var(--text-primary);
+        }
+
+        /* Pill Checkboxes */
+        .pill-group {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        .pill-checkbox {
+            position: relative;
+        }
+        
+        .pill-checkbox input {
+            display: none;
+        }
+
+        .pill-label {
+            display: inline-block;
+            padding: 8px 16px;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 20px;
+            font-size: 13px;
+            font-weight: 500;
+            color: var(--text-secondary);
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .pill-checkbox input:checked + .pill-label {
+            background: rgba(0, 242, 254, 0.1);
+            border-color: var(--accent-cyan);
+            color: var(--accent-cyan);
+            box-shadow: 0 0 15px rgba(0, 242, 254, 0.2);
+        }
+        .pill-checkbox:hover .pill-label {
+            background: rgba(255, 255, 255, 0.1);
+        }
+
+        /* Switch */
+        .switch {
+            position: relative;
+            display: inline-block;
+            width: 50px;
+            height: 26px;
+        }
+        .switch input { opacity: 0; width: 0; height: 0; }
+        .slider {
+            position: absolute;
+            cursor: pointer;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background-color: rgba(255, 255, 255, 0.15);
+            transition: .4s cubic-bezier(0.25, 0.8, 0.25, 1);
+            border-radius: 34px;
+        }
+        .slider:before {
+            position: absolute; content: "";
+            height: 18px; width: 18px;
+            left: 4px; bottom: 4px;
+            background-color: white;
+            transition: .4s cubic-bezier(0.25, 0.8, 0.25, 1);
+            border-radius: 50%;
+        }
+        input:checked + .slider {
+            background: linear-gradient(135deg, var(--accent-cyan), var(--accent-violet));
+            box-shadow: 0 0 15px var(--shadow-color);
+        }
+        input:checked + .slider:before {
+            transform: translateX(24px);
+        }
+
+        .btn-gradient {
+            background: linear-gradient(135deg, var(--accent-violet), #7b2cbf);
+            color: white;
+            border: none;
+            border-radius: 10px;
+            padding: 14px;
+            font-family: var(--font-display);
+            font-size: 15px;
+            font-weight: 600;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 15px rgba(123, 44, 191, 0.3);
+        }
+        .btn-gradient:hover {
+            transform: scale(1.02) translateY(-2px);
+            box-shadow: 0 8px 25px rgba(123, 44, 191, 0.5);
+        }
+        .btn-gradient:active {
+            transform: scale(0.98);
+        }
+
+        /* Terminal Card */
+        .console-card {
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            background: #0d1117;
+            border: 1px solid var(--panel-border);
+            border-radius: 16px;
+        }
+
+        .mac-header {
+            background: #161b22;
+            padding: 12px 16px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid rgba(255,255,255,0.05);
+        }
+        
+        .mac-dots {
+            display: flex;
+            gap: 6px;
+        }
+        .mac-dot {
+            width: 12px; height: 12px; border-radius: 50%;
+        }
+        .dot-red { background: #ff5f57; }
+        .dot-yellow { background: #febc2e; }
+        .dot-green { background: #28c840; }
+
+        .terminal-title {
+            font-size: 12px;
+            font-weight: 500;
+            color: var(--text-secondary);
+            font-family: var(--font-main);
+        }
+
+        .terminal-actions {
+            display: flex;
+            gap: 8px;
+        }
+
+        .btn-term {
+            background: rgba(255,255,255,0.05);
+            border: 1px solid rgba(255,255,255,0.1);
+            color: var(--text-secondary);
+            font-size: 11px;
+            padding: 4px 10px;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .btn-term:hover {
+            background: rgba(255,255,255,0.1);
+            color: var(--text-primary);
+        }
+
+        .terminal {
+            flex-grow: 1;
+            padding: 16px;
+            font-family: var(--font-code);
+            font-size: 13px;
+            line-height: 1.6;
+            color: var(--text-secondary);
+            overflow-y: auto;
+            max-height: 420px;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .terminal-line { white-space: pre-wrap; word-break: break-all; }
+        .terminal-line span.timestamp { color: rgba(255, 255, 255, 0.3); margin-right: 8px; }
+        .terminal-line.success { color: var(--accent-green); }
+        .terminal-line.error { color: var(--accent-red); }
+        .terminal-line.info { color: var(--accent-cyan); }
+        .terminal-line.warning { color: #ffb703; }
+
+        /* Accounts Section Styles */
+        .accounts-section-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+        .accounts-section-header .section-title {
+            font-size: 18px;
+            font-weight: 700;
+            color: var(--text-primary);
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            font-family: var(--font-display);
+        }
+        .title-icon {
+            width: 36px; height: 36px;
+            border-radius: 12px;
+            background: linear-gradient(135deg, #10B981 0%, #059669 100%);
+            display: flex; align-items: center; justify-content: center;
+            font-size: 18px;
+        }
+        .account-count {
+            font-size: 12px;
+            color: var(--text-secondary);
+            background: rgba(255,255,255,0.05);
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-family: var(--font-main);
+            margin-left: 8px;
+        }
+        .btn-action {
+            background: rgba(255,255,255,0.05);
+            border: 1px solid rgba(255,255,255,0.1);
+            color: var(--text-secondary);
+            padding: 8px 16px;
+            border-radius: 8px;
+            font-size: 13px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .btn-action:hover {
+            background: rgba(255,255,255,0.1);
+            color: var(--text-primary);
+            border-color: rgba(255,255,255,0.2);
+        }
+        
+        .btn-danger {
+            background: rgba(239, 68, 68, 0.1);
+            border-color: rgba(239, 68, 68, 0.3);
+            color: var(--accent-red);
+        }
+        .btn-danger:hover {
+            background: rgba(239, 68, 68, 0.2);
+        }
+
+        /* Domain Tabs */
+        .domain-tabs {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+            padding-bottom: 16px;
+            border-bottom: 1px solid rgba(255,255,255,0.06);
+            overflow-x: auto;
+            scrollbar-width: none;
+        }
+        .domain-tabs::-webkit-scrollbar { display: none; }
+        
+        .domain-tab {
+            padding: 8px 18px;
+            border-radius: 24px;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            border: 1px solid rgba(255,255,255,0.08);
+            background: rgba(255,255,255,0.03);
+            color: var(--text-secondary);
+            transition: all 0.3s ease;
+            white-space: nowrap;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .domain-tab:hover {
+            background: rgba(255,255,255,0.08);
+            color: var(--text-primary);
+        }
+        .domain-tab.active {
+            background: linear-gradient(135deg, rgba(0, 242, 254, 0.15) 0%, rgba(79, 172, 254, 0.15) 100%);
+            border-color: rgba(0, 242, 254, 0.4);
+            color: var(--accent-cyan);
+            box-shadow: 0 0 15px rgba(0, 242, 254, 0.15);
+        }
+        .tab-count {
+            background: rgba(255,255,255,0.1);
+            padding: 2px 8px;
+            border-radius: 12px;
+            font-size: 11px;
+            font-weight: 700;
+        }
+        .domain-tab.active .tab-count { background: rgba(0, 242, 254, 0.25); }
+
+        /* Accounts Container Scrollbar */
+        .cards-scroll-container {
+            display: flex;
+            flex-wrap: nowrap;
+            overflow-x: auto;
+            gap: 20px;
+            padding: 4px 4px 16px 4px;
+            scroll-behavior: smooth;
+            -webkit-overflow-scrolling: touch;
+            scrollbar-width: thin;
+            scrollbar-color: rgba(255,255,255,0.15) transparent;
+        }
+        .cards-scroll-container::-webkit-scrollbar { height: 6px; }
+        .cards-scroll-container::-webkit-scrollbar-track { background: transparent; }
+        .cards-scroll-container::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.15);
+            border-radius: 10px;
+        }
+        .cards-scroll-container::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.3); }
+
+        /* Account Card */
+        .account-card {
+            flex: 0 0 280px;
+            min-width: 280px;
+            background: rgba(20, 25, 40, 0.6);
+            border: 1px solid rgba(255,255,255,0.08);
+            border-radius: 16px;
+            padding: 20px;
+            transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+            position: relative;
+            overflow: hidden;
+            animation: fadeInUp 0.4s ease forwards;
+            backdrop-filter: blur(12px);
+        }
+        .account-card-active::before {
+            content: '';
+            position: absolute;
+            top: 0; left: 0; right: 0;
+            height: 4px;
+            background: linear-gradient(90deg, var(--accent-cyan), var(--accent-violet));
+            opacity: 0.8;
+        }
+        .account-card-archived::before {
+            content: '';
+            position: absolute;
+            top: 0; left: 0; right: 0;
+            height: 4px;
+            background: linear-gradient(90deg, #64748B, #475569);
+            opacity: 0.8;
+        }
+
+        /* NEW Badge */
+        .new-badge {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            background: linear-gradient(135deg, #00f260, #0575e6);
+            color: #fff;
+            font-family: var(--font-display);
+            font-size: 10px;
+            font-weight: 700;
+            letter-spacing: 1.5px;
+            padding: 3px 10px;
+            border-radius: 20px;
+            text-transform: uppercase;
+            box-shadow: 0 0 12px rgba(0, 242, 96, 0.5), 0 0 24px rgba(5, 117, 230, 0.3);
+            animation: newBadgePulse 2s ease-in-out infinite;
+            z-index: 5;
+            pointer-events: none;
+        }
+        @keyframes newBadgePulse {
+            0%, 100% { box-shadow: 0 0 8px rgba(0, 242, 96, 0.4), 0 0 16px rgba(5, 117, 230, 0.2); transform: scale(1); }
+            50% { box-shadow: 0 0 16px rgba(0, 242, 96, 0.7), 0 0 32px rgba(5, 117, 230, 0.4); transform: scale(1.05); }
+        }
+        
+        .account-card:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 12px 30px rgba(0,0,0,0.4);
+            border-color: rgba(255,255,255,0.15);
+            background: rgba(30, 38, 56, 0.7);
+        }
+        .account-card-active:hover {
+            border-color: rgba(0, 242, 254, 0.3);
+        }
+        
+        .card-user-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 16px;
+        }
+        .user-avatar {
+            width: 38px; height: 38px;
+            border-radius: 12px;
+            background: linear-gradient(135deg, #1e293b 0%, #334155 100%);
+            display: flex; align-items: center; justify-content: center;
+            font-size: 14px; font-weight: 700;
+            color: var(--accent-cyan);
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+        .user-info {
+            flex: 1; margin-left: 12px; overflow: hidden;
+        }
+        .user-name {
+            font-size: 14px; font-weight: 700;
+            color: var(--text-primary);
+            white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+            display: flex; align-items: center; gap: 6px;
+        }
+        .user-date {
+            font-size: 11px; color: var(--text-secondary); margin-top: 3px;
+        }
+        .user-info:hover .user-name { color: var(--accent-cyan); }
+        .copy-icon { opacity: 0; transition: opacity 0.2s; font-size: 12px; }
+        .user-info:hover .copy-icon { opacity: 1; }
+        
+        .card-action-btn {
+            background: none; border: none;
+            cursor: pointer; padding: 6px;
+            font-size: 16px; opacity: 0.7; transition: all 0.2s;
+            border-radius: 8px;
+        }
+        .card-action-btn:hover { background: rgba(255,255,255,0.05); opacity: 1; transform: scale(1.1); }
+        .btn-archive { color: #f59e0b; }
+        .btn-delete { color: var(--accent-red); }
+        .btn-unarchive { color: var(--accent-green); }
+
+        .card-detail-row {
+            display: flex; justify-content: space-between; align-items: center;
+            padding: 6px 0; font-size: 12px;
+        }
+        .card-detail-row .label { color: var(--text-secondary); font-weight: 500; }
+        .card-detail-row .value {
+            color: var(--text-primary); font-family: var(--font-mono);
+            cursor: pointer; display: flex; align-items: center; gap: 6px; transition: color 0.2s;
+        }
+        .card-detail-row .value:hover { color: var(--accent-cyan); }
+        .card-detail-row .value:hover .copy-icon { opacity: 1; }
+
+        .balance-row {
+            display: flex; justify-content: space-between; align-items: center;
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            border-radius: 12px;
+            padding: 12px; margin-top: 12px;
+        }
+        .balance-row.active {
+            background: rgba(16, 185, 129, 0.05);
+            border-color: rgba(16, 185, 129, 0.15);
+        }
+        
+        .balance-label {
+            font-size: 11px; color: var(--text-secondary);
+            font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 4px;
+        }
+        .balance-value {
+            font-size: 16px; font-weight: 800;
+            font-family: var(--font-mono);
+        }
+        .balance-row.active .balance-value { color: #10B981; }
+        
+        .btn-refresh-balance {
+            background: rgba(255,255,255,0.05); border: none;
+            color: var(--text-secondary); cursor: pointer;
+            padding: 6px; border-radius: 6px; transition: all 0.2s;
+        }
+        .btn-refresh-balance:hover {
+            color: #10B981; background: rgba(16, 185, 129, 0.15);
+        }
+
+        .btn-deposit {
+            width: 100%; margin-top: 12px; padding: 10px;
+            border: none; border-radius: 10px;
+            font-size: 13px; font-weight: 600; font-family: var(--font-main);
+            cursor: pointer;
+            background: linear-gradient(135deg, #10B981 0%, #059669 100%);
+            color: white; transition: all 0.25s ease;
+            box-shadow: 0 4px 15px rgba(16, 185, 129, 0.2);
+        }
+        .btn-deposit:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(16, 185, 129, 0.4);
+        }
+
+        /* Toast notification */
+        .copy-toast {
+            position: fixed; bottom: 40px; left: 50%;
+            transform: translateX(-50%) translateY(40px);
+            background: rgba(20, 25, 40, 0.95);
+            border: 1px solid rgba(255,255,255,0.1);
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+            color: white; padding: 12px 24px;
+            border-radius: 12px; font-size: 13px; font-weight: 600;
+            z-index: 9999; opacity: 0;
+            transition: all 0.4s cubic-bezier(0.68, -0.55, 0.265, 1.55);
+            pointer-events: none; backdrop-filter: blur(10px);
+            display: flex; align-items: center; gap: 10px;
+        }
+        .copy-toast.show {
+            opacity: 1; transform: translateX(-50%) translateY(0);
+        }
+
+        /* Modal */
+        #deposit-modal {
+            display: none; position: fixed; top: 0; left: 0;
+            width: 100%; height: 100%; background: rgba(0,0,0,0.6);
+            z-index: 1000; justify-content: center; align-items: center;
+            backdrop-filter: blur(8px);
+            opacity: 0; animation: fadeIn 0.3s forwards;
+        }
+        @keyframes fadeIn { to { opacity: 1; } }
+        
+        .modal-content {
+            width: 420px; max-width: 90vw;
+            padding: 32px;
+            background: rgba(20, 25, 40, 0.85);
+            border: 1px solid rgba(255,255,255,0.1);
+            border-radius: 20px;
+            box-shadow: 0 20px 50px rgba(0,0,0,0.5);
+            backdrop-filter: blur(20px);
+        }
+
+        /* Footer */
+        footer {
+            text-align: center;
+            font-size: 12px;
+            color: var(--text-secondary);
+            margin-top: 40px;
+            padding: 20px;
+            opacity: 0.6;
+        }
+
+        /* Responsive */
+        @media (max-width: 900px) {
+            .metrics-grid { grid-template-columns: repeat(2, 1fr); }
+            .middle-grid { grid-template-columns: 1fr; }
+        }
+        @media (max-width: 768px) {
+            body { padding: 16px; }
+            header { flex-direction: column; gap: 16px; padding: 16px; }
+            .header-left { flex-direction: column; }
+            .metrics-grid { gap: 16px; }
+        }
+        @media (max-width: 480px) {
+            .metrics-grid { grid-template-columns: 1fr; }
+            .account-card { flex: 0 0 100%; min-width: unset; }
+            .card-title { font-size: 16px; }
+            .metric-value { font-size: 28px; }
+        }
+    </style>
+</head>
+<body>
+    <div class="ambient-glow glow-1"></div>
+    <div class="ambient-glow glow-2"></div>
+    <div class="ambient-glow glow-3"></div>
+
+    <header class="glass-panel">
+        <div class="header-left">
+            <div class="logo-container">
+                <span class="logo-icon">🤖</span>
+                <span class="logo-text">REBOTICS</span>
+            </div>
+            <div class="live-clock" id="live-clock">00:00:00</div>
+        </div>
+        <div class="status-badge">
+            <div id="status-dot" class="status-dot"></div>
+            <span id="status-text">Bot Offline</span>
+        </div>
+    </header>
+
+    <div class="dashboard-container">
+        <!-- Top Metrics Grid -->
+        <div class="metrics-grid">
+            <!-- Card 1 -->
+            <div class="glass-panel metric-card">
+                <div class="metric-header"><span class="metric-icon">💰</span> OTP Doctor Wallet</div>
+                <div id="wallet-balance" class="metric-value cyan">₹0.00 INR</div>
+                <div style="font-size: 11px; color: var(--accent-green);">🟢 API Connection Healthy</div>
+            </div>
+            <!-- Card 2 -->
+            <div class="glass-panel metric-card">
+                <div class="metric-header"><span class="metric-icon">🏦</span> Total Accounts Balance</div>
+                <div id="total-accounts-balance" class="metric-value green">₹0.00</div>
+                <div style="font-size: 11px; color: var(--text-secondary);">Across All Accounts</div>
+            </div>
+            <!-- Card 3 -->
+            <div class="glass-panel metric-card">
+                <div class="metric-header"><span class="metric-icon">👥</span> Registered Accounts</div>
+                <div id="total-account-count" class="metric-value">0 accounts</div>
+                <div style="font-size: 11px; color: var(--text-secondary);">Total Active</div>
+            </div>
+            <!-- Card 4 -->
+            <div class="glass-panel metric-card" style="justify-content: center; align-items: center; text-align: center;">
+                <div class="metric-header" style="margin-bottom: 8px;">Engine Control</div>
+                <label class="switch">
+                    <input type="checkbox" id="engine-toggle">
+                    <span class="slider"></span>
+                </label>
+                <div style="font-size: 11px; color: var(--text-secondary); margin-top: 8px;">Toggle Automation</div>
+            </div>
+        </div>
+
+        <!-- Middle Section -->
+        <div class="middle-grid">
+            <!-- Setup Card -->
+            <div class="glass-panel setup-card">
+                <div class="card-header" style="margin-bottom: 0;">
+                    <div class="card-title">⚙️ Registration Setup</div>
+                </div>
+
+                <div class="input-group">
+                    <label for="otp-api-key-input">OTP Doctor API Key</label>
+                    <div style="position: relative; display: flex; align-items: center; width: 100%;">
+                        <input type="password" id="otp-api-key-input" class="input-control" placeholder="Enter API Key (Uses default if empty)" style="font-family: var(--font-mono); padding-right: 40px;">
+                        <button type="button" onclick="toggleApiKeyVisibility()" style="position: absolute; right: 12px; background: none; border: none; color: var(--text-secondary); cursor: pointer; font-size: 16px;">👁️</button>
+                    </div>
+                </div>
+
+                <div class="input-group">
+                    <label>Target Host URLs</label>
+                    <div class="pill-group">
+                        <label class="pill-checkbox">
+                            <input type="checkbox" name="host-url" value="khelo24match99.com" checked>
+                            <span class="pill-label">khelo24match99.com</span>
+                        </label>
+                        <label class="pill-checkbox">
+                            <input type="checkbox" name="host-url" value="spinjeet365.com" checked>
+                            <span class="pill-label">spinjeet365.com</span>
+                        </label>
+                        <label class="pill-checkbox">
+                            <input type="checkbox" name="host-url" value="starexch555.com" checked>
+                            <span class="pill-label">starexch555.com</span>
+                        </label>
+                    </div>
+                    <input type="text" id="custom-host-input" class="input-control" placeholder="Add custom domain (e.g. example.com)" style="margin-top: 4px;">
+                </div>
+
+                <div class="input-group">
+                    <label for="service-select">OTP Service Category</label>
+                    <select id="service-select" class="input-control">
+                        <option value="auto">Auto-Select best category (Recommended)</option>
+                        <option value="10704">Playkaro / Spinjeet (10704)</option>
+                        <option value="6272">Cricmatch / Khelo24Match (6272)</option>
+                        <option value="10940">Starexch (10940)</option>
+                        <option value="12827">ALL Any Other (12827)</option>
+                    </select>
+                </div>
+
+                <div class="input-group">
+                    <label for="threads-select">Parallel Engines (Threads)</label>
+                    <select id="threads-select" class="input-control">
+                        <option value="1">1 Active Engine (Sequential)</option>
+                        <option value="2">2 Active Engines (Double Speed)</option>
+                        <option value="3">3 Active Engines (Triple Speed)</option>
+                    </select>
+                </div>
+
+                <button id="download-btn" class="btn-gradient" style="margin-top: auto;">
+                    <span>📊</span> Download Excel Database
+                </button>
+            </div>
+
+            <!-- Terminal Console -->
+            <div class="console-card">
+                <div class="mac-header">
+                    <div class="mac-dots">
+                        <div class="mac-dot dot-red"></div>
+                        <div class="mac-dot dot-yellow"></div>
+                        <div class="mac-dot dot-green"></div>
+                    </div>
+                    <div class="terminal-title">Live Action Terminal</div>
+                    <div class="terminal-actions">
+                        <button class="btn-term" onclick="document.getElementById('terminal-body').innerHTML=''">Clear</button>
+                        <button class="btn-term" onclick="copyTerminalLogs()">Copy Log</button>
+                    </div>
+                </div>
+                <div id="terminal-body" class="terminal">
+                    <!-- Logs populated here -->
+                </div>
+            </div>
+        </div>
+
+        <!-- Registered Accounts -->
+        <div class="glass-panel" style="padding: 24px; min-width: 0;">
+            <div class="accounts-section-header">
+                <div class="section-title">
+                    <div class="title-icon">💼</div>
+                    <span>Registered Accounts</span>
+                </div>
+                <div style="display: flex; gap: 12px; align-items: center;">
+                    <button onclick="logoutAllSessions()" class="btn-action btn-danger">
+                        <span>🔓</span> Logout All
+                    </button>
+                    <button onclick="loadRegisteredUsers()" class="btn-action">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.5 2v6h-6M2.5 22v-6h6M2 11.5a10 10 0 0 1 18.8-4.3M22 12.5a10 10 0 0 1-18.8 4.2"/></svg>
+                        Refresh
+                    </button>
+                </div>
+            </div>
+            
+            <div id="domain-tabs" class="domain-tabs">
+                <!-- Tab buttons dynamically loaded -->
+            </div>
+            
+            <div id="accounts-container" class="cards-scroll-container">
+                <div style="color: var(--text-secondary); text-align: center; padding: 40px; width: 100%; font-size: 14px;">No registered accounts loaded. Click Refresh.</div>
+            </div>
+        </div>
+
+        <!-- Archived Accounts -->
+        <div class="glass-panel" style="padding: 24px; min-width: 0;">
+            <div class="accounts-section-header" style="margin-bottom: 12px;">
+                <div class="section-title" style="color: var(--text-secondary);">
+                    <div class="title-icon" style="background: linear-gradient(135deg, #475569 0%, #334155 100%);">📦</div>
+                    <span>Archived Accounts</span>
+                    <span id="total-archived-count" class="account-count">0 accounts</span>
+                </div>
+            </div>
+            
+            <div id="archived-accounts-container" class="cards-scroll-container">
+                <div style="color: var(--text-secondary); text-align: center; padding: 30px; width: 100%; font-size: 14px;">No archived accounts.</div>
+            </div>
+        </div>
+
+        <!-- Deleted Accounts -->
+        <div class="glass-panel" style="padding: 24px; min-width: 0;">
+            <div class="accounts-section-header" style="margin-bottom: 12px;">
+                <div class="section-title" style="color: var(--accent-red);">
+                    <div class="title-icon" style="background: linear-gradient(135deg, #ef4444 0%, #b91c1c 100%);">🗑️</div>
+                    <span>Deleted Accounts</span>
+                    <span id="total-deleted-count" class="account-count">0 accounts</span>
+                </div>
+            </div>
+            
+            <div id="deleted-accounts-container" class="cards-scroll-container">
+                <div style="color: var(--text-secondary); text-align: center; padding: 30px; width: 100%; font-size: 14px;">No deleted accounts.</div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Deposit Modal -->
+    <div id="deposit-modal">
+        <div class="modal-content">
+            <div style="font-family: var(--font-display); font-size: 20px; font-weight: 600; margin-bottom: 24px; color: var(--text-primary); text-align: center;">
+                Instant Deposit Gateway
+            </div>
+            
+            <div style="margin-bottom: 16px;">
+                <label style="font-size: 12px; color: var(--text-secondary); display: block; margin-bottom: 6px;">Domain</label>
+                <div id="modal-domain" style="font-size: 14px; font-family: var(--font-mono); color: var(--text-primary); background: rgba(0,0,0,0.3); padding: 12px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.05);"></div>
+            </div>
+            
+            <div style="margin-bottom: 16px;">
+                <label style="font-size: 12px; color: var(--text-secondary); display: block; margin-bottom: 6px;">Username</label>
+                <div id="modal-username" style="font-size: 14px; font-family: var(--font-mono); color: var(--text-primary); background: rgba(0,0,0,0.3); padding: 12px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.05);"></div>
+            </div>
+            
+            <div style="margin-bottom: 28px;">
+                <label style="font-size: 12px; color: var(--text-secondary); display: block; margin-bottom: 6px;">Deposit Amount (INR)</label>
+                <input type="number" id="deposit-amount" class="input-control" value="500" style="font-size: 16px; font-weight: 600;">
+            </div>
+            
+            <div style="display: flex; gap: 12px;">
+                <button onclick="closeDepositModal()" class="btn-action" style="flex: 1; justify-content: center; background: rgba(255,255,255,0.05);">Cancel</button>
+                <button onclick="initiateDepositGateway()" id="btn-gateway-pay" class="btn-deposit" style="flex: 2; margin: 0;">Proceed to Pay</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Copy Toast -->
+    <div id="copy-toast" class="copy-toast">
+        <span id="toast-icon">✅</span>
+        <span id="toast-text">Copied to clipboard!</span>
+    </div>
+
+    <footer>
+        REBOTICS CONTROL BOARD v2.0.0 &copy; 2026. Made with Visual Excellence.
+    </footer>
+
+    <script>
+        // Clock functionality
+        function updateClock() {
+            const now = new Date();
+            const timeString = now.toLocaleTimeString('en-US', { hour12: false });
+            document.getElementById('live-clock').textContent = timeString;
+        }
+        setInterval(updateClock, 1000);
+        updateClock();
+
+        // Custom Terminal Action
+        function copyTerminalLogs() {
+            const term = document.getElementById("terminal-body");
+            const text = term.innerText;
+            if(text) {
+                copyToClipboard(text);
+            }
+        }
+
+        const balanceEl = document.getElementById("wallet-balance");
+        const serviceSelect = document.getElementById("service-select");
+        const engineToggle = document.getElementById("engine-toggle");
+        const statusDot = document.getElementById("status-dot");
+        const statusText = document.getElementById("status-text");
+        const terminalBody = document.getElementById("terminal-body");
+        const downloadBtn = document.getElementById("download-btn");
+
+        let lastLogs = [];
+
+        // Fetch state and logs
+        async function fetchStatus() {
+            try {
+                const apiKey = localStorage.getItem("bot_otp_api_key") || "";
+                const res = await fetch("/api/status", {
+                    headers: {
+                        "X-OTP-API-Key": apiKey
+                    }
+                });
+                if (!res.ok) throw new Error("Failed to fetch status");
+                const data = await res.json();
+
+                // Update balance
+                balanceEl.textContent = `₹${parseFloat(data.balance).toFixed(2)} INR`;
+
+                // Update active state
+                if (data.is_running) {
+                    statusDot.classList.add("active");
+                    statusText.textContent = "Bot Running";
+                    engineToggle.checked = true;
+                } else {
+                    statusDot.classList.remove("active");
+                    statusText.textContent = "Bot Idle";
+                    engineToggle.checked = false;
+                }
+
+                // If fields not active, populate from server
+                if (data.urls && data.urls.length > 0) {
+                    const checkboxes = document.querySelectorAll('input[name="host-url"]');
+                    const predefinedUrls = Array.from(checkboxes).map(cb => cb.value);
+                    
+                    checkboxes.forEach(cb => {
+                        cb.checked = data.urls.includes(cb.value);
+                    });
+                    
+                    const customUrls = data.urls.filter(u => !predefinedUrls.includes(u));
+                    const customHostInput = document.getElementById("custom-host-input");
+                    if (customUrls.length > 0 && document.activeElement !== customHostInput) {
+                        customHostInput.value = customUrls.join(", ");
+                    }
+                }
+                if (document.activeElement !== serviceSelect && data.service_id) {
+                    serviceSelect.value = data.service_id;
+                }
+
+                // Populate logs
+                updateLogs(data.logs);
+            } catch (err) {
+                console.error("Fetch Status Error:", err);
+                statusDot.classList.remove("active");
+                statusText.textContent = "Server Offline";
+            }
+        }
+
+        function updateLogs(logs) {
+            if (!logs) return;
+            // Check if logs changed
+            if (JSON.stringify(logs) === JSON.stringify(lastLogs)) return;
+            lastLogs = logs;
+
+            terminalBody.innerHTML = "";
+            logs.forEach(line => {
+                const lineDiv = document.createElement("div");
+                lineDiv.className = "terminal-line";
+
+                // Highlighting style check
+                const lineLower = line.toLowerCase();
+                if (lineLower.includes("सफल") || lineLower.includes("success")) {
+                    lineDiv.className = "terminal-line success";
+                } else if (lineLower.includes("रुकावट") || lineLower.includes("error") || lineLower.includes("❌") || lineLower.includes("failed")) {
+                    lineDiv.className = "terminal-line error";
+                } else if (lineLower.includes("📡") || lineLower.includes("fetching") || lineLower.includes("info")) {
+                    lineDiv.className = "terminal-line info";
+                } else if (lineLower.includes("⚠️") || lineLower.includes("warning")) {
+                    lineDiv.className = "terminal-line warning";
+                }
+
+                // Format timestamp
+                const match = line.match(/^(\[\d{2}:\d{2}:\d{2}\])\s*(.*)/);
+                if (match) {
+                    const ts = document.createElement("span");
+                    ts.className = "timestamp";
+                    ts.textContent = match[1];
+                    lineDiv.appendChild(ts);
+                    
+                    const textNode = document.createTextNode(match[2]);
+                    lineDiv.appendChild(textNode);
+                } else {
+                    lineDiv.textContent = line;
+                }
+
+                terminalBody.appendChild(lineDiv);
+            });
+
+            // Scroll to bottom
+            terminalBody.scrollTop = terminalBody.scrollHeight;
+        }
+
+        // Toggle engine handler
+        engineToggle.addEventListener("change", async (e) => {
+            const isChecked = e.target.checked;
+            const serviceId = serviceSelect.value;
+            const threadsCount = document.getElementById("threads-select").value;
+
+            // Get checked host URLs
+            const checkedBoxes = document.querySelectorAll('input[name="host-url"]:checked');
+            const urls = Array.from(checkedBoxes).map(cb => cb.value);
+            
+            const customHostInput = document.getElementById("custom-host-input");
+            const customHost = customHostInput.value.trim();
+            if (customHost) {
+                const customUrls = customHost.split(/[\s,]+/).map(u => u.trim()).filter(u => u.length > 0);
+                urls.push(...customUrls);
+            }
+
+            if (isChecked) {
+                if (urls.length === 0) {
+                    alert("कृपया कम से कम एक Host URL चुनें या डालें!");
+                    engineToggle.checked = false;
+                    return;
+                }
+                
+                try {
+                    const apiKey = localStorage.getItem("bot_otp_api_key") || "";
+                    const res = await fetch("/api/start", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ 
+                            urls, 
+                            service_id: serviceId, 
+                            threads: parseInt(threadsCount),
+                            otp_api_key: apiKey
+                        })
+                    });
+                    if (res.ok) {
+                        statusDot.classList.add("active");
+                        statusText.textContent = "Bot Running";
+                    }
+                } catch (err) {
+                    alert("ऑटोमेशन शुरू करने में विफल!");
+                    engineToggle.checked = false;
+                }
+            } else {
+                try {
+                    await fetch("/api/stop", { method: "POST" });
+                    statusDot.classList.remove("active");
+                    statusText.textContent = "Bot Idle";
+                } catch (err) {
+                    alert("ऑटोमेशन रोकने में विफल!");
+                    engineToggle.checked = true;
+                }
+            }
+        });
+
+        // Download excel handler
+        downloadBtn.addEventListener("click", () => {
+            window.location.href = "/api/data";
+        });
+
+        // ---------------- DYNAMIC USER CARDS & DEPOSIT SCRIPTS ----------------
+        let registeredUsers = {};
+        let activeDomain = "";
+        
+        function showToast(message, color = "rgba(16, 185, 129, 0.95)", icon = "✅") {
+            const toast = document.getElementById('copy-toast');
+            document.getElementById('toast-text').textContent = message;
+            document.getElementById('toast-icon').textContent = icon;
+            toast.style.background = color;
+            toast.style.borderColor = color.replace('0.95', '0.2');
+            toast.classList.add('show');
+            setTimeout(() => {
+                toast.classList.remove('show');
+            }, 2500);
+        }
+
+        async function logoutAllSessions() {
+            if (!confirm("Are you sure you want to logout all accounts? This will clear all active sessions from the server cache.")) {
+                return;
+            }
+            
+            // 1. Immediately reset UI card balances in realtime
+            document.querySelectorAll(".balance-value").forEach(el => {
+                el.textContent = "Logged Out";
+                el.style.color = "var(--text-secondary)";
+            });
+
+            // 2. Append immediate local log line
+            const term = document.getElementById("terminal-body");
+            if (term) {
+                const timestamp = new Date().toLocaleTimeString('en-US', { hour12: false });
+                const lineDiv = document.createElement("div");
+                lineDiv.className = "terminal-line";
+                lineDiv.innerHTML = `<span class="timestamp">[${timestamp}]</span> 🔓 Logout request triggered: Clearing all active sessions...`;
+                term.appendChild(lineDiv);
+                term.scrollTop = term.scrollHeight;
+            }
+
+            try {
+                const res = await fetch("/api/user/logout-all", { method: "POST" });
+                if (!res.ok) throw new Error();
+                const data = await res.json();
+                if (data.status === "success") {
+                    showToast("All accounts logged out!", "rgba(239, 68, 68, 0.95)", "🔓");
+                    loadRegisteredUsers();
+                } else {
+                    alert(data.message || "Failed to logout accounts");
+                }
+            } catch (err) {
+                console.error("Logout error:", err);
+                alert("Failed to connect to server");
+            }
+        }
+
+        async function loadRegisteredUsers() {
+            try {
+                const res = await fetch("/api/users");
+                if (!res.ok) throw new Error("Failed to fetch users");
+                registeredUsers = await res.json();
+                
+                // Render domain tabs
+                const tabsContainer = document.getElementById("domain-tabs");
+                tabsContainer.innerHTML = "";
+                
+                const domains = Object.keys(registeredUsers);
+                let totalActive = 0;
+                domains.forEach(d => {
+                    totalActive += (registeredUsers[d] || []).filter(u => u.status !== "Archived" && u.status !== "Deleted").length;
+                });
+                document.getElementById("total-account-count").textContent = `${totalActive} account${totalActive !== 1 ? 's' : ''}`;
+
+                if (domains.length === 0) {
+                    tabsContainer.innerHTML = "<div style='color: var(--text-secondary); padding: 5px; font-size: 13px;'>No domains found. Run engine first!</div>";
+                    document.getElementById("accounts-container").innerHTML = "<div style='color: var(--text-secondary); text-align: center; padding: 40px; width: 100%; font-size: 14px;'>No registered accounts.</div>";
+                    return;
+                }
+                
+                if (!activeDomain || !domains.includes(activeDomain)) {
+                    activeDomain = domains[0];
+                }
+                
+                domains.forEach(domain => {
+                    const btn = document.createElement("button");
+                    btn.className = `domain-tab${domain === activeDomain ? ' active' : ''}`;
+                    const shortDomain = domain.replace(/^https?:\/\//, '').replace(/\/$/, '');
+                    btn.innerHTML = `<span>🌐 ${shortDomain}</span><span class="tab-count">${registeredUsers[domain].length}</span>`;
+                    btn.onclick = () => {
+                        activeDomain = domain;
+                        renderActiveDomainCards();
+                        loadRegisteredUsers();
+                    };
+                    tabsContainer.appendChild(btn);
+                });
+                
+                renderActiveDomainCards();
+                calculateTotalBalance();
+            } catch (err) {
+                console.error("Load users error:", err);
+            }
+        }
+
+        function calculateTotalBalance() {
+            let total = 0;
+            const domains = Object.keys(registeredUsers);
+            domains.forEach(domain => {
+                registeredUsers[domain].forEach(user => {
+                    if (user.status !== "Archived" && user.status !== "Deleted" && user.balance && user.balance !== "Click Refresh" && user.balance !== "Error" && user.balance !== "Loading...") {
+                        const balStr = String(user.balance).replace(/[^0-9.-]+/g, "");
+                        const balNum = parseFloat(balStr);
+                        if (!isNaN(balNum)) {
+                            total += balNum;
+                        }
+                    }
+                });
+            });
+            const totalEl = document.getElementById("total-accounts-balance");
+            if (totalEl) {
+                totalEl.textContent = `₹${total.toFixed(2)}`;
+            }
+        }
+
+        function copyToClipboard(text) {
+            navigator.clipboard.writeText(text);
+            showToast("Copied to clipboard!", "rgba(16, 185, 129, 0.95)", "📋");
+        }
+
+        async function deleteUserCard(domain, username) {
+            try {
+                const res = await fetch("/api/user/delete", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ domain, username })
+                });
+                const data = await res.json();
+                if (data.status === "success") {
+                    showToast("Moved to Deleted Accounts!", "rgba(239, 68, 68, 0.95)", "🗑️");
+                    loadRegisteredUsers();
+                } else {
+                    alert(data.message || "Failed to delete user");
+                }
+            } catch (err) {
+                console.error("Delete user error:", err);
+                alert("Failed to connect to server");
+            }
+        }
+
+        async function permanentDeleteUserCard(domain, username) {
+            if (!confirm(`Are you sure you want to PERMANENTLY delete ${username} from ${domain}? This cannot be undone.`)) {
+                return;
+            }
+            try {
+                const res = await fetch("/api/user/permanent-delete", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ domain, username })
+                });
+                const data = await res.json();
+                if (data.status === "success") {
+                    showToast("Permanently deleted!", "rgba(239, 68, 68, 0.95)", "❌");
+                    loadRegisteredUsers();
+                } else {
+                    alert(data.message || "Failed to delete user");
+                }
+            } catch (err) {
+                console.error("Permanent delete user error:", err);
+                alert("Failed to connect to server");
+            }
+        }
+
+        async function toggleArchiveUser(domain, username, targetStatus) {
+            try {
+                const res = await fetch("/api/user/archive", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ domain, username, status: targetStatus })
+                });
+                const data = await res.json();
+                if (data.status === "success") {
+                    if(targetStatus === 'Archived') {
+                        showToast("Account Archived!", "rgba(245, 158, 11, 0.95)", "📦");
+                    } else {
+                        showToast("Account Restored!", "rgba(16, 185, 129, 0.95)", "📥");
+                    }
+                    loadRegisteredUsers();
+                } else {
+                    alert(data.message || "Failed to update status");
+                }
+            } catch (err) {
+                console.error("Archive status error:", err);
+                alert("Failed to connect to server");
+            }
+        }
+
+        function renderActiveDomainCards() {
+            const container = document.getElementById("accounts-container");
+            const archivedContainer = document.getElementById("archived-accounts-container");
+            const deletedContainer = document.getElementById("deleted-accounts-container");
+            container.innerHTML = "";
+            archivedContainer.innerHTML = "";
+            deletedContainer.innerHTML = "";
+            
+            const users = registeredUsers[activeDomain] || [];
+            const activeUsers = users.filter(u => u.status !== "Archived" && u.status !== "Deleted");
+            const archivedUsers = users.filter(u => u.status === "Archived");
+            const deletedUsers = users.filter(u => u.status === "Deleted");
+            
+            document.getElementById("total-archived-count").textContent = `${archivedUsers.length} account${archivedUsers.length !== 1 ? 's' : ''}`;
+            document.getElementById("total-deleted-count").textContent = `${deletedUsers.length} account${deletedUsers.length !== 1 ? 's' : ''}`;
+
+            if (activeUsers.length === 0) {
+                container.innerHTML = "<div style='color: var(--text-secondary); text-align: center; width: 100%; padding: 40px; font-size: 14px;'>No active accounts found for this domain.</div>";
+            } else {
+                activeUsers.forEach((user, idx) => {
+                    const card = document.createElement("div");
+                    card.className = "account-card account-card-active";
+                    
+                    const cardId = `balance-active-${idx}`;
+                    const initials = user.username.substring(0, 2).toUpperCase();
+                    const maskedPass = user.password.length > 3 ? user.password.substring(0, 2) + '•'.repeat(Math.min(user.password.length - 2, 6)) : user.password;
+                    const dateStr = user.timestamp ? user.timestamp.split(' ')[0] : '';
+
+                    // Check if account was created within the last 10 minutes
+                    let isNew = false;
+                    if (user.timestamp) {
+                        try {
+                            const created = new Date(user.timestamp.replace(' ', 'T'));
+                            const now = new Date();
+                            const diffMs = now - created;
+                            isNew = diffMs >= 0 && diffMs < 10 * 60 * 1000; // 10 minutes
+                        } catch(e) {}
+                    }
+                    const newBadgeHTML = isNew ? '<div class="new-badge">✨ NEW</div>' : '';
+                    
+                    card.innerHTML = `
+                        ${newBadgeHTML}
+                        <div class="card-user-header">
+                            <div class="user-avatar">${initials}</div>
+                            <div class="user-info" onclick="copyToClipboard('${user.username}')" style="cursor:pointer;" title="Click to copy username">
+                                <div class="user-name">${user.username} <span class="copy-icon">📋</span></div>
+                                <div class="user-date">${dateStr}</div>
+                            </div>
+                            <button class="card-action-btn btn-archive" onclick="event.stopPropagation(); toggleArchiveUser('${user.domain}', '${user.username}', 'Archived')" title="Archive Account">📦</button>
+                            <button class="card-action-btn btn-delete" onclick="event.stopPropagation(); deleteUserCard('${user.domain}', '${user.username}')" title="Delete Account">🗑️</button>
+                        </div>
+                        <div class="card-detail-row">
+                            <span class="label">Password</span>
+                            <span class="value" onclick="copyToClipboard('${user.password}')">${maskedPass} <span class="copy-icon">📋</span></span>
+                        </div>
+                        <div class="card-detail-row">
+                            <span class="label">Phone</span>
+                            <span class="value" onclick="copyToClipboard('${user.phone}')">${user.phone} <span class="copy-icon">📋</span></span>
+                        </div>
+                        <div class="balance-row active">
+                            <div>
+                                <div class="balance-label">Balance</div>
+                                <div class="balance-value" id="${cardId}">${user.balance}</div>
+                            </div>
+                            <button class="btn-refresh-balance" onclick="refreshUserBalance('${user.domain}', '${user.username}', '${user.password}', '${cardId}')" title="Refresh Balance">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.5 2v6h-6M2.5 22v-6h6M2 11.5a10 10 0 0 1 18.8-4.3M22 12.5a10 10 0 0 1-18.8 4.2"/></svg>
+                            </button>
+                        </div>
+                        <button class="btn-deposit" onclick="openDepositModal('${user.domain}', '${user.username}', '${user.password}')">💰 Quick Deposit</button>
+                    `;
+                    container.appendChild(card);
+                });
+            }
+
+            if (archivedUsers.length === 0) {
+                archivedContainer.innerHTML = "<div style='color: var(--text-secondary); text-align: center; width: 100%; padding: 30px; font-size: 14px;'>No archived accounts.</div>";
+            } else {
+                archivedUsers.forEach((user, idx) => {
+                    const card = document.createElement("div");
+                    card.className = "account-card account-card-archived";
+                    card.style.opacity = "0.75";
+                    
+                    const cardId = `balance-archived-${idx}`;
+                    const initials = user.username.substring(0, 2).toUpperCase();
+                    const maskedPass = user.password.length > 3 ? user.password.substring(0, 2) + '•'.repeat(Math.min(user.password.length - 2, 6)) : user.password;
+                    const dateStr = user.timestamp ? user.timestamp.split(' ')[0] : '';
+                    
+                    card.innerHTML = `
+                        <div class="card-user-header">
+                            <div class="user-avatar" style="background: linear-gradient(135deg, #334155 0%, #475569 100%); color: #cbd5e1; border-color: rgba(255,255,255,0.05);">${initials}</div>
+                            <div class="user-info" onclick="copyToClipboard('${user.username}')" style="cursor:pointer;" title="Click to copy username">
+                                <div class="user-name">${user.username} <span class="copy-icon">📋</span></div>
+                                <div class="user-date">${dateStr}</div>
+                            </div>
+                            <button class="card-action-btn btn-unarchive" onclick="event.stopPropagation(); toggleArchiveUser('${user.domain}', '${user.username}', 'Active')" title="Unarchive Account">📥</button>
+                            <button class="card-action-btn btn-delete" onclick="event.stopPropagation(); deleteUserCard('${user.domain}', '${user.username}')" title="Delete Account">🗑️</button>
+                        </div>
+                        <div class="card-detail-row">
+                            <span class="label">Password</span>
+                            <span class="value" onclick="copyToClipboard('${user.password}')">${maskedPass} <span class="copy-icon">📋</span></span>
+                        </div>
+                        <div class="card-detail-row">
+                            <span class="label">Phone</span>
+                            <span class="value" onclick="copyToClipboard('${user.phone}')">${user.phone} <span class="copy-icon">📋</span></span>
+                        </div>
+                        <div class="balance-row">
+                            <div>
+                                <div class="balance-label">Balance (Archived)</div>
+                                <div class="balance-value" id="${cardId}" style="color: var(--text-secondary);">${user.balance}</div>
+                            </div>
+                            <button class="btn-refresh-balance" onclick="refreshUserBalance('${user.domain}', '${user.username}', '${user.password}', '${cardId}')" title="Refresh Balance">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.5 2v6h-6M2.5 22v-6h6M2 11.5a10 10 0 0 1 18.8-4.3M22 12.5a10 10 0 0 1-18.8 4.2"/></svg>
+                            </button>
+                        </div>
+                    `;
+                    archivedContainer.appendChild(card);
+                });
+            }
+
+            if (deletedUsers.length === 0) {
+                deletedContainer.innerHTML = "<div style='color: var(--text-secondary); text-align: center; width: 100%; padding: 30px; font-size: 14px;'>No deleted accounts.</div>";
+            } else {
+                deletedUsers.forEach((user, idx) => {
+                    const card = document.createElement("div");
+                    card.className = "account-card";
+                    card.style.opacity = "0.6";
+                    card.style.borderColor = "rgba(239, 68, 68, 0.2)";
+                    
+                    const cardId = `balance-deleted-${idx}`;
+                    const initials = user.username.substring(0, 2).toUpperCase();
+                    const maskedPass = user.password.length > 3 ? user.password.substring(0, 2) + '•'.repeat(Math.min(user.password.length - 2, 6)) : user.password;
+                    const dateStr = user.timestamp ? user.timestamp.split(' ')[0] : '';
+                    
+                    card.innerHTML = `
+                        <div class="card-user-header">
+                            <div class="user-avatar" style="background: linear-gradient(135deg, #7f1d1d 0%, #991b1b 100%); color: #fca5a5; border-color: rgba(239,68,68,0.2);">${initials}</div>
+                            <div class="user-info" onclick="copyToClipboard('${user.username}')" style="cursor:pointer;" title="Click to copy username">
+                                <div class="user-name" style="text-decoration: line-through; opacity: 0.8;">${user.username} <span class="copy-icon">📋</span></div>
+                                <div class="user-date">${dateStr}</div>
+                            </div>
+                            <button class="card-action-btn btn-unarchive" onclick="event.stopPropagation(); toggleArchiveUser('${user.domain}', '${user.username}', 'Active')" title="Restore Account">📥</button>
+                            <button class="card-action-btn btn-delete" onclick="event.stopPropagation(); permanentDeleteUserCard('${user.domain}', '${user.username}')" title="Permanently Delete">❌</button>
+                        </div>
+                        <div class="card-detail-row">
+                            <span class="label">Password</span>
+                            <span class="value" onclick="copyToClipboard('${user.password}')">${maskedPass} <span class="copy-icon">📋</span></span>
+                        </div>
+                        <div class="card-detail-row">
+                            <span class="label">Phone</span>
+                            <span class="value" onclick="copyToClipboard('${user.phone}')">${user.phone} <span class="copy-icon">📋</span></span>
+                        </div>
+                        <div class="balance-row">
+                            <div>
+                                <div class="balance-label">Balance (Deleted)</div>
+                                <div class="balance-value" id="${cardId}" style="color: var(--text-secondary);">${user.balance}</div>
+                            </div>
+                        </div>
+                    `;
+                    deletedContainer.appendChild(card);
+                });
+            }
+        }
+
+        async function refreshUserBalance(domain, username, password, elementId) {
+            const el = document.getElementById(elementId);
+            el.textContent = "Loading...";
+            el.style.color = "var(--text-secondary)";
+            
+            try {
+                const res = await fetch("/api/user/balance", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ domain, username, password })
+                });
+                if (!res.ok) throw new Error();
+                const data = await res.json();
+                el.textContent = data.balance;
+                el.style.color = "#10B981";
+                
+                if (registeredUsers[domain]) {
+                    const user = registeredUsers[domain].find(u => u.username === username);
+                    if (user) {
+                        user.balance = data.balance;
+                        calculateTotalBalance();
+                    }
+                }
+            } catch (err) {
+                el.textContent = "Error";
+                el.style.color = "red";
+            }
+        }
+
+        let currentDepositUser = {};
+
+        async function openDepositModal(domain, username, password) {
+            currentDepositUser = { domain, username, password };
+            document.getElementById("modal-domain").textContent = domain;
+            document.getElementById("modal-username").textContent = username;
+            document.getElementById("deposit-modal").style.display = "flex";
+            document.getElementById("deposit-amount").value = "500";
+            
+            const btn = document.getElementById("btn-gateway-pay");
+            btn.textContent = "Proceed to Pay";
+            btn.disabled = false;
+        }
+
+        async function initiateDepositGateway() {
+            const domain = currentDepositUser.domain;
+            const username = currentDepositUser.username;
+            const password = currentDepositUser.password;
+            const amount = parseFloat(document.getElementById("deposit-amount").value.trim()) || 500;
+            
+            const btn = document.getElementById("btn-gateway-pay");
+            btn.textContent = "Redirecting...";
+            btn.disabled = true;
+            
+            try {
+                const res = await fetch("/api/user/deposit/get-upi", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ domain, username, password, amount })
+                });
+                if (!res.ok) throw new Error("Server returned error response");
+                const data = await res.json();
+                
+                if (data.status === "success") {
+                    // Natively submit the truelayer checkout POST form in a new window/tab
+                    const form = document.createElement("form");
+                    form.method = "POST";
+                    form.action = data.action;
+                    form.target = "_blank";
+                    
+                    for (const [key, val] of Object.entries(data.fields)) {
+                        const input = document.createElement("input");
+                        input.type = "hidden";
+                        input.name = key;
+                        input.value = val;
+                        form.appendChild(input);
+                    }
+                    
+                    document.body.appendChild(form);
+                    form.submit();
+                    document.body.removeChild(form);
+                    
+                    showToast("Opening Payment Gateway...", "rgba(16, 185, 129, 0.95)", "💳");
+                    
+                    // Close the modal
+                    closeDepositModal();
+                } else {
+                    alert("Initialization Failed: " + (data.message || "Unknown error"));
+                    btn.textContent = "Proceed to Pay";
+                    btn.disabled = false;
+                }
+            } catch (err) {
+                console.error("Deposit gateway error:", err);
+                alert("Error initializing payment gateway. Please try again.");
+                btn.textContent = "Proceed to Pay";
+                btn.disabled = false;
+            }
+        }
+
+        function closeDepositModal() {
+            document.getElementById("deposit-modal").style.display = "none";
+        }
+
+        function toggleApiKeyVisibility() {
+            const input = document.getElementById("otp-api-key-input");
+            if (input.type === "password") {
+                input.type = "text";
+            } else {
+                input.type = "password";
+            }
+        }
+
+        // Save UI settings to localStorage
+        function saveSettingsToStorage() {
+            const serviceId = serviceSelect.value;
+            const threadsCount = document.getElementById("threads-select").value;
+            const checkedBoxes = document.querySelectorAll('input[name="host-url"]:checked');
+            const checkedUrls = Array.from(checkedBoxes).map(cb => cb.value);
+            const customHost = document.getElementById("custom-host-input").value;
+            const otpApiKey = document.getElementById("otp-api-key-input").value;
+            
+            localStorage.setItem("bot_service_id", serviceId);
+            localStorage.setItem("bot_threads_count", threadsCount);
+            localStorage.setItem("bot_checked_urls", JSON.stringify(checkedUrls));
+            localStorage.setItem("bot_custom_host", customHost);
+            localStorage.setItem("bot_otp_api_key", otpApiKey);
+        }
+
+        // Load UI settings from localStorage
+        function loadStoredSettings() {
+            const storedService = localStorage.getItem("bot_service_id");
+            if (storedService) serviceSelect.value = storedService;
+            
+            const storedThreads = localStorage.getItem("bot_threads_count");
+            if (storedThreads) document.getElementById("threads-select").value = storedThreads;
+            
+            const storedChecked = localStorage.getItem("bot_checked_urls");
+            if (storedChecked) {
+                try {
+                    const checkedUrls = JSON.parse(storedChecked);
+                    document.querySelectorAll('input[name="host-url"]').forEach(cb => {
+                        cb.checked = checkedUrls.includes(cb.value);
+                    });
+                } catch(e) {}
+            }
+            
+            const storedCustom = localStorage.getItem("bot_custom_host");
+            if (storedCustom !== null) document.getElementById("custom-host-input").value = storedCustom;
+
+            const storedApiKey = localStorage.getItem("bot_otp_api_key");
+            if (storedApiKey !== null) document.getElementById("otp-api-key-input").value = storedApiKey;
+        }
+
+        // Bind event listeners for auto-save
+        serviceSelect.addEventListener("change", saveSettingsToStorage);
+        document.getElementById("threads-select").addEventListener("change", saveSettingsToStorage);
+        document.getElementById("custom-host-input").addEventListener("input", saveSettingsToStorage);
+        document.getElementById("otp-api-key-input").addEventListener("input", () => {
+            saveSettingsToStorage();
+            fetchStatus(); // Immediately pull new balance on paste/edit
+        });
+        document.querySelectorAll('input[name="host-url"]').forEach(cb => {
+            cb.addEventListener("change", saveSettingsToStorage);
+        });
+
+        // Initialize settings on load
+        loadStoredSettings();
+
+        // Poll status every 2 seconds
+        setInterval(fetchStatus, 2000);
+        
+        // Initial accounts loading
+        loadRegisteredUsers();
+        fetchStatus();
+
+        // Drag-to-scroll for card containers
+        function enableDragScroll(container) {
+            let isDown = false;
+            let startX;
+            let scrollLeft;
+
+            container.addEventListener('mousedown', (e) => {
+                if (e.target.closest('button, a, input, .value, .user-info')) return;
+                isDown = true;
+                container.style.cursor = 'grabbing';
+                startX = e.pageX - container.offsetLeft;
+                scrollLeft = container.scrollLeft;
+                e.preventDefault();
+            });
+
+            container.addEventListener('mouseleave', () => {
+                isDown = false;
+                container.style.cursor = 'grab';
+            });
+
+            container.addEventListener('mouseup', () => {
+                isDown = false;
+                container.style.cursor = 'grab';
+            });
+
+            container.addEventListener('mousemove', (e) => {
+                if (!isDown) return;
+                e.preventDefault();
+                const x = e.pageX - container.offsetLeft;
+                const walk = (x - startX) * 1.5;
+                container.scrollLeft = scrollLeft - walk;
+            });
+
+            container.style.cursor = 'grab';
+        }
+
+        enableDragScroll(document.getElementById('accounts-container'));
+        enableDragScroll(document.getElementById('archived-accounts-container'));
+        enableDragScroll(document.getElementById('deleted-accounts-container'));
+    </script>
+</body>
+</html>
